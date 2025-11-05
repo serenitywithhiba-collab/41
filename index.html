@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>HAI v10.13 — Advanced CRO with AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
+<style>
+:root{ --primary:#b91c1c; --accent:#ef4444; --ink:#0a0f1a; --muted:#64748b; }
+*{box-sizing:border-box} html,body{height:100%} body{margin:0;font-family:Inter,system-ui,Arial;background:#fff;color:var(--ink)}
+.header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:3px solid var(--primary);position:sticky;top:0;background:#fff;z-index:10}
+.brand{display:flex;gap:10px;align-items:center}
+.logo{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,var(--primary),var(--accent));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800}
+.brand h1{margin:0;font-size:18px} .brand p{margin:0;color:#64748b;font-size:12px}
+.nav{display:flex;gap:8px}
+.tab{border:1px solid #e5e7eb;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;font-weight:600}
+.tab.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.container{max-width:1280px;margin:16px auto;padding:0 16px}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;box-shadow:0 6px 20px rgba(2,6,23,.05);margin:14px 0}
+.btn{background:var(--primary);color:#fff;border:none;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:600}
+.btn.ghost{background:#fff;color:var(--primary);border:1px solid rgba(185,28,28,.35)}
+.small{font-size:12px;color:#64748b}
+.input,select,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #e5e7eb}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.table{width:100%;border-collapse:collapse;margin-top:8px}
+.table th,.table td{padding:8px;border-bottom:1px solid #e5e7eb;text-align:left;font-size:13px}
+.preview{position:relative;width:100%;height:520px;border-radius:10px;background:#0b1220;display:flex;align-items:center;justify-content:center;color:#94a3b8;overflow:hidden;border:1px solid #e5e7eb}
+.preview video,.preview img{width:100%;height:100%;object-fit:cover}
+.overlay{position:absolute;inset:0;pointer-events:none}
+.oval{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(48vmin,56%);height:min(60vmin,68%);border-radius:50% / 60%;box-shadow:0 0 0 2px #fff inset}
+.midline{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:2px;height:70%;background:#ffffffd0;border-radius:2px}
+.thirds{position:absolute;inset:0;background:linear-gradient(90deg,transparent 33%,rgba(255,255,255,.18) 33% 34%,transparent 34% 66%,rgba(255,255,255,.18) 66% 67%,transparent 0),linear-gradient(0deg,transparent 33%,rgba(255,255,255,.18) 33% 34%,transparent 34% 66%,rgba(255,255,255,.18) 66% 67%,transparent 0)}
+.eye{position:absolute;width:8px;height:8px;border-radius:50%;background:#fff;top:38%;left:38%}
+.eye.r{left:62%}
+.chin{position:absolute;width:40%;height:2px;background:#fff;left:30%;bottom:22%;opacity:.7}
+.qg{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid #e5e7eb;margin-left:6px;font-size:12px}
+.qg.good{background:#e8fff0} .qg.warn{background:#fff7e6} .qg.bad{background:#ffecec}
+.metricGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
+.metric{display:flex;justify-content:space-between;align-items:center;padding:10px;border:1px solid #e5e7eb;border-radius:10px;background:#fff}
+.mval{display:inline-flex;align-items:center;gap:6px}
+.mdot{width:10px;height:10px;border-radius:999px;display:inline-block}
+.subtabs{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.subtab{border:1px solid #e5e7eb;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;font-weight:600}
+.subtab.active{background:#111827;color:#fff;border-color:#111827}
+#page-admin, #page-participant{display:none} #page-admin.active, #page-participant.active{display:block}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px}
+.kpi .card{padding:12px;text-align:center}
+.kpi .v{font-size:20px;font-weight:700}
+.pcode{font-weight:700;border:1px dashed #e5e7eb;padding:4px 8px;border-radius:8px;background:#fff}
+.thumbRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.thumb{position:relative;width:120px;height:120px;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;background:#fff}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.badge{border-radius:999px;padding:2px 8px;font-size:11px;border:1px solid #e5e7eb;background:#fff}
+.tp{padding:8px 12px;border:1px solid #e5e7eb;border-radius:10px;margin-right:6px;cursor:pointer;background:#fff;font-weight:600}
+.tp.active{background:#0b6ed9;color:#fff;border-color:#0b6ed9}
+.banner{padding:8px 12px;border-radius:10px;background:#f1f5f9;border:1px solid #e5e7eb;display:inline-flex;gap:10px;align-items:center}
+.compliance{background:#fff7f7;border:1px solid #fca5a5;border-radius:10px;padding:10px}
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="brand">
+    <div class="logo">H</div>
+    <div>
+      <h1>Advanced CRO with AI — Laboratoire Hibalogique Inc. (H™)</h1>
+      <p class="small">HAI v10.13 • Admin & Participant • CRO-grade</p>
+    </div>
+  </div>
+  <div class="nav">
+    <button class="tab" data-mode="admin">Admin Console</button>
+    <button class="tab active" data-mode="participant">Participant Session</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- ADMIN (single page with subtabs, no extra windows) -->
+  <section id="page-admin" class="card">
+    <div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <b>Enter Admin PIN</b>
+      <input id="pin" class="input" style="max-width:160px" placeholder="PIN" type="password" autocomplete="off">
+      <button class="btn" id="unlockBtn">Unlock</button>
+      <label class="small"><input type="checkbox" id="complianceMode"> Compliance Mode (de-identify UI & enable purge)</label>
+      <button class="btn ghost" id="purgeBtn">Purge Local Data</button>
+      <span class="small">PIN hidden; Admin only.</span>
+    </div>
+
+    <div id="adminWrap" style="display:none">
+      <div class="subtabs">
+        <button class="subtab active" data-sub="setup">Study Setup</button>
+        <button class="subtab" data-sub="participants">Participants</button>
+        <button class="subtab" data-sub="analysis">Participant Analysis</button>
+        <button class="subtab" data-sub="report">Multi-Report</button>
+        <button class="subtab" data-sub="adminlog">AEs/Deviations/Notes</button>
+      </div>
+
+      <!-- Setup -->
+      <div id="sub-setup" class="card">
+        <h3 style="margin:0">Study Setup</h3>
+        <div class="grid-3" style="margin-top:8px">
+          <input id="s_title" class="input" placeholder="Study Title / Code">
+          <input id="s_client" class="input" placeholder="Client Name (Sponsor)">
+          <input id="s_internal" class="input" placeholder="Internal Code / Study #">
+          <input id="s_product_type" class="input" placeholder="Product Type (e.g., serum, shampoo)">
+          <input id="s_product_name" class="input" placeholder="Product Name">
+          <input id="s_batch" class="input" placeholder="Batch Number">
+          <input id="s_area" class="input" placeholder="Application Area (e.g., face, scalp)">
+          <input id="s_comp" class="input" placeholder="Compensation (e.g., $50 + product)">
+          <input id="s_timepoints" class="input" placeholder="Timepoints e.g., D0, D7, D14, D28">
+        </div>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" id="saveStudyBtn">Save Study</button>
+        </div>
+        <div class="compliance" style="margin-top:8px">
+          <b>Compliance note:</b> This demo stores data locally in your browser. For HIPAA/PHIPA compliance in production, use an encrypted backend with access controls, audit logs, retention rules, and a BAA with your cloud provider.
+        </div>
+      </div>
+
+      <!-- Participants -->
+      <div id="sub-participants" class="card" style="display:none">
+        <h3 style="margin:0">Participants</h3>
+        <table class="table">
+          <thead>
+            <tr><th></th><th>Code</th><th>Name</th><th>Email</th><th>TPs</th><th>Satisfaction</th><th>Daily Use</th></tr>
+          </thead>
+          <tbody id="participantsTable"></tbody>
+        </table>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" id="exportBtn">Export Selected (CSV)</button>
+        </div>
+      </div>
+
+      <!-- Analysis (same page) -->
+      <div id="sub-analysis" class="card" style="display:none">
+        <h3 style="margin:0">Participant Analysis (Same Page)</h3>
+        <div class="grid-3" style="margin-top:8px;align-items:end">
+          <select id="pa_select" class="input"></select>
+          <select id="pa_tp" class="input"></select>
+          <button class="btn" id="pa_refresh">Show</button>
+        </div>
+        <div id="pa_table_wrap" class="card" style="margin-top:10px"></div>
+        <div class="kpi">
+          <div class="card"><div class="small">Participants</div><div id="k_part" class="v">0</div></div>
+          <div class="card"><div class="small">Avg Δ Hydration</div><div id="k_hyd" class="v">0%</div></div>
+          <div class="card"><div class="small">Avg Δ Redness</div><div id="k_red" class="v">0%</div></div>
+          <div class="card"><div class="small">Avg Δ Hair Density</div><div id="k_den" class="v">0%</div></div>
+        </div>
+        <canvas id="dashFace" style="margin-top:10px"></canvas>
+        <canvas id="dashHair" style="margin-top:10px"></canvas>
+      </div>
+
+      <!-- Multi-report -->
+      <div id="sub-report" class="card" style="display:none">
+        <h3 style="margin:0">Generate Scientific Report</h3>
+        <div class="grid-3" style="margin-top:8px">
+          <div>
+            <label class="small">Select participants</label>
+            <div id="mr_parts" class="card" style="max-height:220px;overflow:auto"></div>
+          </div>
+          <div>
+            <label class="small">Select timepoints</label>
+            <div id="mr_tps" class="card" style="max-height:220px;overflow:auto"></div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <label class="small">Options</label>
+            <label><input type="checkbox" id="mr_include_images" checked> Include thumbnails</label>
+            <label><input type="checkbox" id="mr_include_stats" checked> Include stats & deltas</label>
+            <button class="btn" id="mr_generate">Generate PDF</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Log -->
+      <div id="sub-adminlog" class="card" style="display:none">
+        <h3 style="margin:0">AEs / Deviations / Notes</h3>
+        <div class="grid-3" style="margin-top:8px">
+          <input id="adm_email" class="input" placeholder="Participant email">
+          <select id="adm_type" class="input"><option>AE</option><option>Deviation</option><option>Note</option></select>
+          <input id="adm_tp" class="input" placeholder="Timepoint (e.g., D14)">
+          <input id="adm_sev" class="input" placeholder="Severity (e.g., 1)">
+          <input id="adm_out" class="input" placeholder="Outcome (e.g., Resolved)">
+          <input id="adm_by" class="input" placeholder="By (initials)">
+        </div>
+        <textarea id="adm_msg" class="input" rows="3" placeholder="Description"></textarea>
+        <div style="margin-top:8px;display:flex;gap:8px"><button class="btn" id="admAddBtn">Add</button></div>
+        <table class="table" style="margin-top:10px">
+          <thead><tr><th>Date</th><th>Email</th><th>Type</th><th>TP</th><th>Severity</th><th>Outcome</th><th>By</th><th>Description</th></tr></thead>
+          <tbody id="adminTable"></tbody>
+        </table>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- PARTICIPANT -->
+  <section id="page-participant" class="card">
+    <h3 style="margin:0">Participant Session</h3>
+
+    <!-- Consent FIRST with user's template -->
+    <div id="consentCard" class="card">
+      <h4 style="margin:0">Step 1 — Informed Consent (electronic signature)</h4>
+      <div id="icfBlock" class="small" style="margin-top:6px;white-space:pre-line"></div>
+      <div class="grid-3" style="margin-top:8px">
+        <input id="c_age" class="input" placeholder="Age">
+        <input id="c_gender" class="input" placeholder="Gender/Sex">
+        <input id="c_fitz" class="input" placeholder="Fitzpatrick">
+        <input id="c_skin" class="input" placeholder="Skin type">
+        <input id="c_preg" class="input" placeholder="Pregnant/Lactating (Y/N)">
+        <input id="c_allergy" class="input" placeholder="Allergies">
+        <input id="c_meds" class="input" placeholder="Meds/Topicals">
+      </div>
+      <div class="grid-2" style="margin-top:8px">
+        <input id="sig_name" class="input" placeholder="Typed name">
+        <input id="sig_date" class="input" type="date">
+      </div>
+      <div class="small" style="margin-top:6px"><label><input id="attest" type="checkbox"> I agree to the terms above.</label></div>
+      <div style="margin-top:8px">
+        <button class="btn" id="consentBtn">Save Consent</button>
+        <button class="btn ghost" id="consentPDF">Download PDF</button>
+        <span id="consentMsg" class="small"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h4 style="margin:0">Step 2 — Identify</h4>
+      <div class="grid-3" style="margin-top:8px">
+        <input id="firstName" class="input" placeholder="First name" required>
+        <input id="lastName" class="input" placeholder="Last name" required>
+        <input id="email" class="input" placeholder="you@example.com" required>
+      </div>
+      <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+        <button class="btn" id="startBtn">Start / Continue</button>
+        <span id="pcodeBox" class="pcode" style="display:none"></span>
+      </div>
+    </div>
+
+    <div id="tpCard" class="card" style="display:none">
+      <h4 style="margin:0 0 6px 0">Step 3 — Select Timepoint</h4>
+      <div id="tpList"></div>
+      <div style="margin-top:8px" class="banner">Current TP: <b id="tpBanner">—</b> <select id="tpMirror" class="input" style="width:auto"></select></div>
+      <div class="thumbRow" id="tpThumbs"></div>
+    </div>
+
+    <div id="captureCard" class="card" style="display:none">
+      <h4 style="margin:0">Step 4 — Capture & Upload <span id="qg" class="qg">Quality: —</span></h4>
+      <div class="preview" id="previewWrap">
+        <div class="overlay">
+          <div class="thirds"></div><div class="oval"></div><div class="midline"></div>
+          <div class="eye"></div><div class="eye r"></div><div class="chin"></div>
+        </div>
+        <div style="position:absolute;color:#94a3b8">No image</div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="resSel" class="input" style="width:auto">
+          <option value="2160p" selected>4K 2160p</option><option value="1440p">1440p</option><option value="1080p">1080p</option>
+        </select>
+        <button class="btn" id="camStart">Start Camera</button>
+        <button class="btn" id="camSnap">Capture</button>
+        <button class="btn" id="savePhoto" style="display:none;background:#0b6ed9">Save Photo to Selected TP</button>
+        <button class="btn ghost" id="camStop">Stop</button>
+        <input type="file" accept="image/*" id="fileInput">
+        <select id="angleSel" class="input" style="width:auto">
+          <optgroup label="Face">
+            <option value="front">0° Frontal</option><option value="obliqueL">+45° Left</option><option value="obliqueR">−45° Right</option><option value="profileL">+90° Left</option><option value="profileR">−90° Right</option>
+          </optgroup>
+          <optgroup label="Hair/Scalp">
+            <option value="scalpTop">Scalp Top</option><option value="hairline">Hairline</option><option value="crown">Crown</option><option value="temples">Temples</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <div class="grid-2" style="margin-top:10px">
+        <div><label class="small">Comedones (manual)</label><input id="manualComedo" class="input" type="number" min="0" placeholder="e.g., 12"></div>
+        <div><label class="small">Notes</label><input id="tpNotes" class="input" placeholder="e.g., mild tightness day 3"></div>
+      </div>
+
+      <div id="faceMetrics" class="metricGrid"></div>
+      <div id="hairMetrics" class="metricGrid"></div>
+      <canvas id="faceDelta" style="margin-top:10px"></canvas>
+      <canvas id="hairDelta" style="margin-top:10px"></canvas>
+
+      <div style="margin-top:8px"><button class="btn" id="saveTP">Save Timepoint</button></div>
+    </div>
+
+    <div id="progressCard" class="card" style="display:none">
+      <h4 style="margin:0">Step 5 — Your Progress</h4>
+      <div class="small">Comparing your latest timepoint vs baseline.</div>
+      <canvas id="progFace" style="margin-top:10px"></canvas>
+      <canvas id="progHair" style="margin-top:10px"></canvas>
+    </div>
+
+    <div id="endCard" class="card" style="display:none">
+      <h4 style="margin:0">Step 6 — Feedback</h4>
+      <div id="stars" style="margin-top:6px;cursor:pointer">★ ★ ★ ★ ★</div>
+      <div style="margin-top:8px"><label><input type="checkbox" id="dailyUse"> Used product daily as instructed</label></div>
+      <textarea id="finalComments" class="input" rows="3" placeholder="Comments"></textarea>
+      <div style="margin-top:8px"><button class="btn" id="saveEnd">Submit Feedback</button> <span id="endMsg" class="small"></span></div>
+    </div>
+
+  </section>
+
+</div>
+
+<footer class="container small" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+  <span>© Laboratoire Hibalogique Inc. — Montréal, QC • <a href="mailto:info@labhibalogique.com">info@labhibalogique.com</a></span>
+  <span>HAI v10.13</span>
+</footer>
+
+<script>
+// ---------- Boot ----------
+document.addEventListener('DOMContentLoaded', ()=>{ try{ boot(); }catch(e){ alert('Init error: '+e.message); } });
+function boot(){
+  document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click', ()=>setMode(b.dataset.mode)));
+  window.addEventListener('hashchange', ()=>setMode(location.hash==='#admin'?'admin':'participant'));
+  if(location.hash!=='#admin' && location.hash!=='#participant'){ location.hash='#participant'; }
+  setMode(location.hash==='#admin'?'admin':'participant');
+
+  bind('unlockBtn','click', unlockAdmin);
+  bind('saveStudyBtn','click', saveStudy);
+  bind('consentBtn','click', saveConsent);
+  bind('consentPDF','click', consentPDF);
+  bind('startBtn','click', startSession);
+  bind('camStart','click', camStart);
+  bind('camStop','click', camStop);
+  bind('camSnap','click', camSnap);
+  bind('fileInput','change', fileChosen);
+  bind('savePhoto','click', savePhoto);
+  bind('saveTP','click', saveTP);
+  bind('saveEnd','click', saveEnd);
+  bind('exportBtn','click', exportCSV);
+  bind('admAddBtn','click', addAdminLog);
+  bind('pa_refresh','click', showParticipantAnalysis);
+  bind('mr_generate','click', generateReport);
+  bind('complianceMode','change', toggleCompliance);
+  bind('purgeBtn','click', purgeLocal);
+  initConsentText();
+  initSubtabs();
+}
+function bind(id,ev,fn){ const el=document.getElementById(id); if(el) el.addEventListener(ev,fn); }
+function initSubtabs(){
+  document.querySelectorAll('.subtab').forEach(st=>st.addEventListener('click', ()=>{
+    document.querySelectorAll('.subtab').forEach(x=>x.classList.remove('active'));
+    st.classList.add('active');
+    const target='sub-'+st.dataset.sub;
+    ['sub-setup','sub-participants','sub-analysis','sub-report','sub-adminlog'].forEach(id=>{
+      const el=document.getElementById(id); if(el) el.style.display = (id===target)?'block':'none';
+    });
+  }));
+}
+function setMode(m){
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active', b.dataset.mode===m));
+  const pa=document.getElementById('page-admin'), pp=document.getElementById('page-participant');
+  pa.classList.toggle('active', m==='admin'); pp.classList.toggle('active', m==='participant');
+  location.hash = (m==='admin')?'#admin':'#participant';
+  if(m==='admin'){ renderParticipants(); renderAdminLog(); renderDashboard(); fillReportSelectors(); fillParticipantSelect(); }
+}
+
+// ---------- Storage ----------
+const DB = window.localforage || null;
+async function dbGet(k){ try{ return await DB.getItem(k);}catch(e){ return JSON.parse(localStorage.getItem(k)||'null'); } }
+async function dbSet(k,v){ try{ return await DB.setItem(k,v);}catch(e){ localStorage.setItem(k, JSON.stringify(v)); } }
+const S_STUDY='hai_v1013_study', S_PART='hai_v1013_participants', S_CODE='hai_v1013_seq', S_ADMIN='hai_v1013_admin', S_CONSENT='hai_v1013_consent';
+
+// ---------- Utils ----------
+function sanitize(s){ if(!s) return ''; return s.normalize('NFKC').replace(/[\u00A0\u2000-\u200B\u2028\u2029]/g,' ').replace(/[“”«»]/g,'"').replace(/[‘’]/g,"'").replace(/[–—]/g,'-'); }
+function letters(s){ return (s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z]/g,''); }
+function genCode(fn,ln,seq){ const f=letters(fn).toUpperCase().slice(0,2).padEnd(2,'X'); const l=letters(ln).toUpperCase().slice(0,2).padEnd(2,'X'); const num=('0000'+seq).slice(-4); return f+l+num; }
+function nextSeq(cur){ let n=(parseInt(cur||'129')||129)+1; if(n<130) n=130; return n; }
+function pct(v){ v=Number.isFinite(v)?v:0; return Math.round(v)+'%'; }
+function band(v){ v=Number.isFinite(v)?v:0; if(v<=20) return ['min','#16a34a']; if(v<=40) return ['mild','#eab308']; if(v<=60) return ['mod','#f97316']; if(v<=80) return ['sev','#ef4444']; return ['sev2','#b91c1c']; }
+function dot(c){ return '<span class="mdot" style="background:'+c+'"></span>'; }
+function clamp(v,a,b){ v=Number.isFinite(v)?v:0; return Math.max(a, Math.min(b,v)); }
+function val(id){ const el=document.getElementById(id); return el?el.value:''; }
+function show(id){ const el=document.getElementById(id); if(el) el.style.display='block'; }
+function hide(id){ const el=document.getElementById(id); if(el) el.style.display='none'; }
+function byId(id){ return document.getElementById(id); }
+function toast(msg){ alert(msg); }
+
+// ---------- Consent ----------
+function icfTemplate(s){
+  return `Laboratoire Hibalogique Inc. - H™ | GCP-Aligned
+Informed Consent (electronic signature)
+
+Title: ${s.title||'-'}
+Client: ${s.client||'--'}
+Product: ${s.product_name||'-'}
+Area: ${s.area||'-'}
+Timepoints: ${(s.timepoints&&s.timepoints.length?s.timepoints:['D0','D14','D28']).join(', ')}
+
+Summary
+Title: ${s.title||'-'}   |   Sponsor/Client: ${s.client||'--'}
+Purpose: To evaluate safety, tolerance, and/or efficacy of product (${s.product_name||'-'}).
+Design & Procedures: Controlled application on the designated area, standardized face/haircare photography, and questionnaires at predefined timepoints (${(s.timepoints&&s.timepoints.length?s.timepoints:['D0','D14','D28']).join(', ')}).
+Risks & Discomforts: Possible transient redness, dryness, irritation, itch, comedones, or color changes; SAEs unlikely and reported.
+Confidentiality: Data under PIPEDA/LPRPDE, TCPS2, ISO 14155, ICH E6(R2). Publications are de-identified. HIPAA if applicable.
+Photographic Consent: You authorize capture and secure storage of clinical images for scientific/educational purposes. Separate permission for advertising use.
+Compensation: ${s.comp||'-'}
+Voluntary Participation: You may withdraw at any time without penalty.
+Contact: info@labhibalogique.com
+
+Participant details (optional):
+Age: ______   Gender/Sex: ______   Fitzpatrick: ______   Skin type: ______
+Pregnant/Lactating: ______   Allergies: ______   Meds/Topicals: ______`;
+}
+function initConsentText(){
+  dbGet(S_STUDY).then(s=>{
+    byId('icfBlock').textContent=icfTemplate(s||{});
+    byId('sig_date').value=new Date().toISOString().slice(0,10);
+  });
+}
+async function saveConsent(){
+  const name=val('sig_name'), date=val('sig_date'); const att=byId('attest')?.checked;
+  if(!att || !name){ byId('consentMsg').textContent='Fill typed name and check the box.'; return; }
+  const rec={ name, date, age:val('c_age'), gender:val('c_gender'), fitz:val('c_fitz'), skin:val('c_skin'),
+              preg:val('c_preg'), allergy:val('c_allergy'), meds:val('c_meds'), ts:new Date().toISOString() };
+  await dbSet(S_CONSENT, rec);
+  byId('consentMsg').textContent='Consent saved.';
+}
+async function consentPDF(){
+  const rec=await dbGet(S_CONSENT); const s=(await dbGet(S_STUDY))||{}; if(!window.jspdf){ alert('PDF lib missing'); return; }
+  const { jsPDF } = window.jspdf; const doc=new jsPDF({unit:'pt',format:'a4'});
+  const text=(t)=>sanitize(String(t||'—'));
+  doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.text(text('Laboratoire Hibalogique Inc. - H™ | GCP-Aligned'),40,40);
+  doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.text(text('Informed Consent (electronic signature)'),40,58);
+  let y=90; const line=(a,b)=>{ doc.setFont('helvetica','bold'); doc.text(text(a),40,y); doc.setFont('helvetica','normal'); doc.text(text(b),180,y); y+=16; };
+  line('Title:', s.title); line('Client:', s.client); line('Product:', s.product_name); line('Area:', s.area); line('Timepoints:', (s.timepoints||['D0','D14','D28']).join(', '));
+  y+=6; const bl=icfTemplate(s); const lines=doc.splitTextToSize(text(bl),520); doc.text(lines,40,y); y+=lines.length*12+12;
+  line('Typed name:', rec?.name||'—'); line('Date:', rec?.date||'—');
+  doc.setFontSize(9); doc.text(text('Contact: info@labhibalogique.com — Montréal, QC, Canada'),40,800);
+  doc.save('Informed_Consent.pdf');
+}
+
+// ---------- Study setup ----------
+async function saveStudy(){
+  const s={ title:sanitize(val('s_title')), client:sanitize(val('s_client')), internal:sanitize(val('s_internal')),
+            product_type:sanitize(val('s_product_type')), product_name:sanitize(val('s_product_name')), batch:sanitize(val('s_batch')),
+            area:sanitize(val('s_area')), comp:sanitize(val('s_comp')), timepoints: sanitize(val('s_timepoints')).split(',').map(x=>x.trim()).filter(Boolean) };
+  await dbSet(S_STUDY, s); toast('Study saved'); initConsentText(); fillReportSelectors();
+}
+
+// ---------- Participant session ----------
+let EMAIL=null, NAME=null, PCODE=null, currentTP=null, tpImages={}, lastDataURL=null, currentFace=null, currentHair=null, camStream=null;
+async function startSession(){
+  const fn=sanitize(val('firstName')), ln=sanitize(val('lastName')), em=(val('email')||'').toLowerCase().trim();
+  if(!fn || !ln || !em || !em.includes('@')){ toast('Enter first name, last name, and valid email.'); return; }
+  const consent=await dbGet(S_CONSENT); if(!consent){ toast('Please complete consent first.'); return; }
+  EMAIL=em; NAME=fn+' '+ln;
+  let parts=(await dbGet(S_PART))||[]; let p=parts.find(x=>x.email===em);
+  if(!p){ const seq=nextSeq(await dbGet(S_CODE)); await dbSet(S_CODE, seq); PCODE=genCode(fn,ln,seq);
+    p={id:'p-'+Math.random().toString(36).slice(2,9), email:em, name:NAME, code:PCODE, timepoints:{}}; parts.push(p); await dbSet(S_PART, parts);
+  } else { PCODE=p.code; }
+  const pc=byId('pcodeBox'); pc.style.display='inline-block'; pc.textContent='Code: '+PCODE;
+  show('tpCard'); show('captureCard'); show('endCard'); show('progressCard');
+  renderTimepoints(true);
+}
+async function renderTimepoints(autoSelect=false){
+  const s=(await dbGet(S_STUDY))||{}; const list=byId('tpList'); const mirror=byId('tpMirror'); list.innerHTML=''; mirror.innerHTML='';
+  const tps=(s.timepoints && s.timepoints.length)? s.timepoints : ['D0','D14','D28'];
+  tps.forEach((tp,i)=>{
+    const b=document.createElement('button'); b.className='tp'; b.textContent=tp; b.addEventListener('click',()=>selectTP(tp,b)); list.appendChild(b);
+    const o=document.createElement('option'); o.value=tp; o.textContent=tp; mirror.appendChild(o);
+  });
+  mirror.addEventListener('change', e=>{ const b=[...document.querySelectorAll('.tp')].find(x=>x.textContent===e.target.value); if(b) selectTP(e.target.value,b); });
+  if(autoSelect || !currentTP){ const b=list.querySelector('.tp'); if(b) selectTP(b.textContent,b); }
+  byId('tpThumbs').innerHTML='';
+}
+function selectTP(tp,btn){ currentTP=tp; document.querySelectorAll('.tp').forEach(x=>x.classList.remove('active')); if(btn) btn.classList.add('active'); byId('tpMirror').value=tp; byId('tpBanner').textContent=tp; }
+
+// ---------- Camera ----------
+const resMap={'2160p':[3840,2160],'1440p':[2560,1440],'1080p':[1920,1080]};
+async function camStart(){
+  try{
+    const [w,h]=resMap[byId('resSel').value]||[3840,2160];
+    camStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:w},height:{ideal:h},frameRate:{ideal:60,max:60},facingMode:'user',noiseSuppression:true},audio:false});
+    const v=document.createElement('video'); v.autoplay=true; v.playsInline=true; v.muted=true; v.srcObject=camStream;
+    const wrap=byId('previewWrap'); wrap.innerHTML=''; wrap.appendChild(v); wrap.appendChild(makeOverlay());
+  }catch(e){ toast('Camera error (4K may not be supported): '+e.message); }
+}
+function camStop(){ if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+  byId('previewWrap').innerHTML='<div class="overlay"><div class="thirds"></div><div class="oval"></div><div class="midline"></div><div class="eye"></div><div class="eye r"></div><div class="chin"></div></div><div style="position:absolute;color:#94a3b8">No image</div>';
+}
+function camSnap(){
+  const v=document.querySelector('#previewWrap video'); if(!v){ toast('Start the camera or upload an image.'); return; }
+  const c=document.createElement('canvas'); c.width=v.videoWidth||3840; c.height=v.videoHeight||2160; const cx=c.getContext('2d'); cx.drawImage(v,0,0,c.width,c.height);
+  const id=cx.getImageData(0,0,c.width,c.height); const d=id.data; for(let i=0;i<d.length;i+=4){ d[i]=Math.min(255,d[i]*1.04); d[i+1]=Math.min(255,d[i+1]*1.04); d[i+2]=Math.min(255,d[i+2]*1.04); } cx.putImageData(id,0,0);
+  const url=c.toDataURL('image/jpeg',0.98); displayCaptured(url);
+}
+function fileChosen(e){ const f=e.target.files[0]; if(!f) return; const url=URL.createObjectURL(f); displayCaptured(url); }
+function makeOverlay(){ const o=document.createElement('div'); o.className='overlay'; o.innerHTML='<div class="thirds"></div><div class="oval"></div><div class="midline"></div><div class="eye"></div><div class="eye r"></div><div class="chin"></div>'; return o; }
+function displayCaptured(src){
+  const wrap=byId('previewWrap'); wrap.innerHTML=''; const img=new Image(); img.onload=()=>{
+    wrap.appendChild(img); wrap.appendChild(makeOverlay()); const out=advancedAnalyze(img);
+    const qEl=byId('qg'); qEl.className='qg '+(out.quality.flag==='good'?'good':out.quality.flag==='warn'?'warn':'bad'); qEl.textContent=`Quality: ${out.quality.flag.toUpperCase()} • ${out.quality.msg}`;
+    const sp=byId('savePhoto'); sp.style.display='inline-block'; sp.disabled=(out.quality.flag!=='good');
+    showMetrics('faceMetrics', out.face, false); showMetrics('hairMetrics', out.hair, true);
+    currentFace=out.face; currentHair=out.hair; lastDataURL=src; chartLive(out.face,out.hair); updateProgress();
+  }; img.src=src;
+}
+
+// ---------- Advanced Analysis ----------
+function roiOval(w,h){ const cx=w/2, cy=h/2, rx=Math.min(w,h)*0.28, ry=Math.min(w,h)*0.34; return {cx,cy,rx,ry, x:Math.round(cx-rx), y:Math.round(cy-ry), w:Math.round(rx*2), h:Math.round(ry*2)}; }
+function insideOval(x,y,roi){ const nx=(x-roi.cx)/roi.rx, ny=(y-roi.cy)/roi.ry; return (nx*nx+ny*ny)<=1.0; }
+function advancedAnalyze(img){
+  const c=document.createElement('canvas'); c.width=img.naturalWidth; c.height=img.naturalHeight; const ctx=c.getContext('2d'); ctx.drawImage(img,0,0);
+  const roi=roiOval(c.width,c.height); const id=ctx.getImageData(0,0,c.width,c.height); const d=id.data; const W=c.width, H=c.height;
+  let sumY=0,sumY2=0, edgeEnergy=0, skinCount=0, minY=255, maxY=0;
+  let redPix=0, hyperPix=0, darkLesions=0, brightPix=0, hairDark=0, hairBright=0, scalpRed=0;
+  const hy0=Math.max(roi.y, Math.round(roi.cy - roi.ry*0.2)), hy1=Math.min(roi.y+roi.h, Math.round(roi.cy + roi.ry*0.1));
+  const lap = (x,y)=>{
+    const idx=(y*W+x)<<2; const c=d[idx]*0.2126+d[idx+1]*0.7152+d[idx+2]*0.0722;
+    const s=(xx,yy)=>{const i=(yy*W+xx)<<2; return d[i]*0.2126+d[i+1]*0.7152+d[i+2]*0.0722;}
+    const Lr=(x+1<W)?s(x+1,y):c, Ll=(x>0)?s(x-1,y):c, Lu=(y>0)?s(x,y-1):c, Ld=(y+1<H)?s(x,y+1):c;
+    return 4*c - (Lr+Ll+Lu+Ld);
+  };
+  for(let y=roi.y; y<roi.y+roi.h; y++){
+    for(let x=roi.x; x<roi.x+roi.w; x++){
+      if(!insideOval(x,y,roi)) continue;
+      const i=(y*W+x)<<2; const R=d[i], G=d[i+1], B=d[i+2];
+      const Y=(0.299*R+0.587*G+0.114*B);
+      const Cr=(R - Y)*0.713 + 128; const Cb=(B - Y)*0.564 + 128;
+      const isSkin = (Cr>135 && Cr<180 && Cb>90 && Cb<140);
+      if(!isSkin) continue;
+      skinCount++; sumY+=Y; sumY2+=Y*Y; if(Y<minY) minY=Y; if(Y>maxY) maxY=Y;
+      const L=Math.abs(lap(x,y)); edgeEnergy += L;
+      if(R>G+15) redPix++; if(Math.abs(B-R)>25 && B>R) hyperPix++; if(Y<((minY+maxY)/2)*0.8) darkLesions++; if(Y>220) brightPix++;
+      if(y>=hy0 && y<hy1){ if(Y<55) hairDark++; if(Y>200) hairBright++; if(R>G+15) scalpRed++; }
+    }
+  }
+  const safe = (x)=> Number.isFinite(x)?x:0;
+  const luma = safe(sumY/Math.max(1,skinCount));
+  const contrast = clamp(((maxY-minY)/255)*100, 5, 95);
+  const sharpness = clamp(edgeEnergy/Math.max(1,skinCount)/3, 20, 95);
+  const brightness = clamp(luma/255*100, 20, 85);
+  const redness = clamp((redPix/Math.max(1,skinCount))*140, 5, 85);
+  const dryness = clamp( (100 - contrast*0.6 - brightness*0.2), 5, 80);
+  const hydration = clamp( 55 + (contrast*0.28) + ((brightness-50)*0.18), 20, 95);
+  const comedones = clamp(Math.round(darkLesions/Math.max(1,skinCount)*150), 1, 140);
+  const pores = clamp(Math.round((edgeEnergy/Math.max(1,skinCount))*0.7), 5, 90);
+  const wrinkles = clamp(Math.round((sharpness)*0.9), 10, 90);
+  const hyper = clamp(hyperPix/Math.max(1,skinCount)*150, 5, 85);
+  const hn = Math.max(1,(hy1-hy0)*roi.w);
+  const density = clamp(Math.round((hairDark/hn)*160), 10, 95);
+  const shine = clamp(Math.round((hairBright/hn)*380), 10, 95);
+  const scalpRedness = clamp(Math.round((scalpRed/hn)*210), 5, 95);
+  const flakes = clamp(Math.round((brightPix/Math.max(1,skinCount))*180), 5, 90);
+  const conf = clamp((Math.min(1, skinCount/(roi.w*roi.h*0.25)) * 40) + (sharpness*0.4), 20, 95);
+  let q='bad'; if(sharpness>45 && brightness>30 && brightness<80) q='warn'; if(sharpness>60 && brightness>35 && brightness<75) q='good';
+  const qmsg = `Sharp ${Math.round(sharpness)} • Luma ${Math.round(brightness)}% • Conf ${Math.round(conf)}%`;
+  return { face:{wrinkles, redness, dryness, hydration, brightness, hyperpigmentation:hyper, pores, comedones},
+           hair:{density, shine, scalpRedness, flakes},
+           quality:{flag:q, msg:qmsg} };
+}
+
+// ---------- Metrics & charts ----------
+function showMetrics(containerId, obj, hair=false){
+  const grid=byId(containerId); grid.innerHTML='';
+  const entries = hair ? [['Hair Density','density','↑ good'],['Hair Shine','shine','↑ good'],['Scalp Redness','scalpRedness','↓ good'],['Flakes','flakes','↓ good']]
+                       : [['Wrinkles','wrinkles','↓ good'],['Redness','redness','↓ good'],['Dryness','dryness','↓ good'],['Hydration','hydration','↑ good'],['Brightness','brightness','balanced'],['Hyperpigmentation','hyperpigmentation','↓ good'],['Pores','pores','↓ good'],['Comedones','comedones','count']];
+  entries.forEach(([label,key,hint])=>{
+    let v=obj[key]; v=Number.isFinite(v)?v:0; const value=(key==='comedones')? Math.round(v) : pct(v);
+    const [b,c]=band(key==='hydration'||key==='density'||key==='shine'? 100-v : v);
+    const row=document.createElement('div'); row.className='metric';
+    row.innerHTML=`<span>${label} <span class="small" style="color:#64748b">(${hint})</span></span><span class="mval"><span class="mdot" style="background:${c}"></span> ${value}</span>`;
+    grid.appendChild(row);
+  });
+}
+let faceDeltaChart=null, hairDeltaChart=null, progF=null, progH=null;
+async function chartLive(face, hair){
+  const fctx=byId('faceDelta').getContext('2d'); const hctx=byId('hairDelta').getContext('2d');
+  const parts=(await dbGet(S_PART))||[]; const p=parts.find(x=>x.email===EMAIL);
+  if(!p || !Object.keys(p.timepoints||{}).length){
+    if(faceDeltaChart) faceDeltaChart.destroy(); if(hairDeltaChart) hairDeltaChart.destroy();
+    faceDeltaChart=new Chart(fctx,{type:'bar',data:{labels:Object.keys(face),datasets:[{label:'Current (%)',data:Object.values(face)}]}, options:{responsive:true}});
+    hairDeltaChart=new Chart(hctx,{type:'bar',data:{labels:Object.keys(hair),datasets:[{label:'Current (%)',data:Object.values(hair)}]}, options:{responsive:true}});
+    return;
+  }
+  const recs=Object.values(p.timepoints||{}); const base=recs[0];
+  const fKeys=['wrinkles','redness','dryness','hydration','brightness','hyperpigmentation','pores'];
+  const hKeys=['density','shine','scalpRedness','flakes'];
+  const fData=fKeys.map(k=> (face[k]||0) - (base.metrics[k]||0));
+  const hData=hKeys.map(k=> (hair[k]||0) - (base.hair[k]||0));
+  if(faceDeltaChart) faceDeltaChart.destroy(); if(hairDeltaChart) hairDeltaChart.destroy();
+  faceDeltaChart=new Chart(fctx,{type:'bar',data:{labels:fKeys.map(k=>k[0].toUpperCase()+k.slice(1)),datasets:[{label:'Δ vs baseline',data:fData}]}, options:{responsive:true}});
+  hairDeltaChart=new Chart(hctx,{type:'bar',data:{labels:['Density','Shine','Scalp Red.','Flakes'],datasets:[{label:'Δ vs baseline',data:hData}]}, options:{responsive:true}});
+}
+async function updateProgress(){
+  const pf=byId('progFace').getContext('2d'); const ph=byId('progHair').getContext('2d');
+  const parts=(await dbGet(S_PART))||[]; const p=parts.find(x=>x.email===EMAIL); if(!p) return;
+  const recs=Object.values(p.timepoints||{}); if(recs.length<2) return;
+  const last=recs[recs.length-1], base=recs[0];
+  const fKeys=['wrinkles','redness','dryness','hydration','brightness','hyperpigmentation','pores'];
+  const hKeys=['density','shine','scalpRedness','flakes'];
+  const fData=fKeys.map(k=> (last.metrics[k]||0) - (base.metrics[k]||0));
+  const hData=hKeys.map(k=> (last.hair[k]||0) - (base.hair[k]||0));
+  if(progF) progF.destroy(); if(progH) progH.destroy();
+  progF=new Chart(pf,{type:'bar',data:{labels:fKeys.map(k=>k[0].toUpperCase()+k.slice(1)),datasets:[{label:'Δ latest vs baseline',data:fData}]}, options:{responsive:true}});
+  progH=new Chart(ph,{type:'bar',data:{labels:['Density','Shine','Scalp Red.','Flakes'],datasets:[{label:'Δ latest vs baseline',data:hData}]}, options:{responsive:true}});
+}
+
+// ---------- Save & thumbnails ----------
+function savePhoto(){
+  if(!lastDataURL){ toast('No image captured.'); return; }
+  if(!currentTP){ // auto-select first TP if none
+    const firstBtn=document.querySelector('.tp'); if(firstBtn){ selectTP(firstBtn.textContent, firstBtn); }
+  }
+  if(!currentTP){ toast('Select a timepoint.'); return; }
+  const angle=byId('angleSel').value;
+  tpImages[currentTP]=tpImages[currentTP]||{}; tpImages[currentTP][angle]=tpImages[currentTP][angle]||[];
+  if(tpImages[currentTP][angle].length>=5){ toast('Max 5 images per angle/timepoint.'); return; }
+  const box=byId('tpThumbs'); const d=document.createElement('div'); d.className='thumb'; d.innerHTML=`<img src="${lastDataURL}">`; box.appendChild(d);
+  tpImages[currentTP][angle].push(lastDataURL);
+  toast('Photo saved to '+currentTP+' ('+angle+').');
+}
+async function saveTP(){
+  if(!EMAIL || !currentTP){ toast('Start session and select a timepoint.'); return; }
+  let parts=(await dbGet(S_PART))||[]; let p=parts.find(x=>x.email===EMAIL); if(!p){ toast('Session missing.'); return; }
+  const com = parseInt((byId('manualComedo').value||'').trim()); const metrics={...currentFace}; if(Number.isFinite(com)) metrics.comedones=com;
+  p.timepoints[p.code+'_'+currentTP]={ ts:new Date().toISOString(), tp: currentTP, metrics, hair: currentHair, images: (tpImages[currentTP]||{}), notes: byId('tpNotes').value||'' };
+  await dbSet(S_PART, parts);
+  toast('Timepoint '+currentTP+' saved.');
+  updateProgress();
+}
+async function saveEnd(){
+  let parts=(await dbGet(S_PART))||[]; let p=parts.find(x=>x.email===EMAIL); if(!p){ toast('Start session.'); return; }
+  p.satisfaction=5; p.dailyUse=byId('dailyUse').checked; p.comments=byId('finalComments').value||''; await dbSet(S_PART, parts);
+  byId('endMsg').textContent='Saved.'; renderParticipants(); renderDashboard();
+}
+
+// ---------- Admin: participants & export ----------
+async function renderParticipants(){
+  const tbody=byId('participantsTable'); tbody.innerHTML='';
+  let parts=(await dbGet(S_PART))||[];
+  const de=byId('complianceMode').checked;
+  if(!parts.length){ tbody.innerHTML='<tr><td colspan="7">No participants yet.</td></tr>'; return; }
+  parts.forEach(p=>{
+    const tr=document.createElement('tr'); tr.innerHTML=`<td><input type="checkbox" class="sel" data-id="${p.id}"></td>
+      <td>${p.code||''}</td><td>${de?'[Hidden]':(p.name||'')}</td><td>${de?'[Hidden]':(p.email||'')}</td>
+      <td>${Object.keys(p.timepoints||{}).length}</td><td>${p.satisfaction||0}</td><td>${p.dailyUse?'Yes':'No'}</td>`; tbody.appendChild(tr);
+  });
+}
+async function exportCSV(){
+  let parts=(await dbGet(S_PART))||[]; const sel=[...document.querySelectorAll('.sel')].filter(x=>x.checked).map(x=>x.dataset.id);
+  const rows=[['Code','Name','Email','TP','Metric','Value']];
+  parts.filter(p=>sel.includes(p.id)).forEach(p=>{
+    Object.values(p.timepoints||{}).forEach(tp=>{
+      Object.entries(tp.metrics||{}).forEach(([k,v])=> rows.push([p.code,p.name,p.email,tp.tp,k,Number.isFinite(v)?v.toFixed(2):String(v)]));
+      Object.entries(tp.hair||{}).forEach(([k,v])=> rows.push([p.code,p.name,p.email,tp.tp,'hair_'+k,Number.isFinite(v)?v.toFixed(2):String(v)]));
+    });
+  });
+  const csv=rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='HAI_Participants.csv'; a.click();
+}
+
+// ---------- Admin dashboard & per-participant analysis ----------
+let dashF=null, dashH=null;
+async function renderDashboard(){
+  const parts=(await dbGet(S_PART))||[]; byId('k_part').textContent=parts.length;
+  const fkeys=['hydration','redness','dryness','pores','wrinkles','hyperpigmentation']; const hkeys=['density','shine','scalpRedness','flakes'];
+  let fΔ=[0,0,0,0,0,0], hΔ=[0,0,0,0]; let n=0;
+  parts.forEach(p=>{
+    const recs=Object.values(p.timepoints||{}); if(recs.length>=2){ n++; const base=recs[0], last=recs[recs.length-1];
+      fkeys.forEach((k,i)=> fΔ[i]+= ((last.metrics[k]||0)-(base.metrics[k]||0)));
+      hkeys.forEach((k,i)=> hΔ[i]+= ((last.hair[k]||0)-(base.hair[k]||0)));
+    }
+  });
+  if(n>0){ fΔ=fΔ.map(x=>x/n); hΔ=hΔ.map(x=>x/n); }
+  byId('k_hyd').textContent=pct(Math.max(-100,Math.min(100,fΔ[0])));
+  byId('k_red').textContent=pct(Math.max(-100,Math.min(100,fΔ[1])));
+  byId('k_den').textContent=pct(Math.max(-100,Math.min(100,hΔ[0])));
+  const fctx=byId('dashFace').getContext('2d'); const hctx=byId('dashHair').getContext('2d');
+  if(dashF) dashF.destroy(); if(dashH) dashH.destroy();
+  dashF=new Chart(fctx,{type:'bar',data:{labels:fkeys.map(k=>k[0].toUpperCase()+k.slice(1)),datasets:[{label:'Avg Δ vs baseline (%)',data:fΔ}]}, options:{responsive:true}});
+  dashH=new Chart(hctx,{type:'bar',data:{labels:['Density','Shine','Scalp Red.','Flakes'],datasets:[{label:'Avg Δ vs baseline (%)',data:hΔ}]}, options:{responsive:true}});
+}
+async function fillParticipantSelect(){
+  const sel=byId('pa_select'); sel.innerHTML=''; const parts=(await dbGet(S_PART))||[];
+  parts.forEach(p=>{ const o=document.createElement('option'); o.value=p.email; o.textContent=p.code+' — '+p.name; sel.appendChild(o); });
+  fillTP(sel.value);
+}
+async function fillTP(email){
+  const tpSel=byId('pa_tp'); tpSel.innerHTML='';
+  const parts=(await dbGet(S_PART))||[]; const p=parts.find(x=>x.email===email); if(!p) return;
+  const tps=[...new Set(Object.values(p.timepoints||{}).map(t=>t.tp))]; tps.forEach(t=>{ const o=document.createElement('option'); o.value=t; o.textContent=t; tpSel.appendChild(o); });
+}
+byId('pa_select')?.addEventListener('change', (e)=> fillTP(e.target.value));
+async function showParticipantAnalysis(){
+  const email=byId('pa_select').value, tp=byId('pa_tp').value;
+  const wrap=byId('pa_table_wrap'); wrap.innerHTML='';
+  const parts=(await dbGet(S_PART))||[]; const p=parts.find(x=>x.email===email); if(!p){ wrap.textContent='No data'; return; }
+  const records=Object.values(p.timepoints||{}).filter(r=>!tp || r.tp===tp);
+  if(!records.length){ wrap.textContent='No records'; return; }
+  const tbl=document.createElement('table'); tbl.className='table'; tbl.innerHTML='<thead><tr><th>TP</th><th>Wrink</th><th>Red</th><th>Dry</th><th>Hyd</th><th>Bright</th><th>Hyper</th><th>Pores</th><th>Comed</th><th>HairDen</th><th>Shine</th><th>ScalpR</th><th>Flakes</th></tr></thead>';
+  const tb=document.createElement('tbody');
+  records.forEach(r=>{
+    const m=r.metrics||{}, h=r.hair||{};
+    const tr=document.createElement('tr'); tr.innerHTML=`<td>${r.tp}</td>
+      <td>${Math.round(m.wrinkles||0)}</td><td>${Math.round(m.redness||0)}</td><td>${Math.round(m.dryness||0)}</td><td>${Math.round(m.hydration||0)}</td>
+      <td>${Math.round(m.brightness||0)}</td><td>${Math.round(m.hyperpigmentation||0)}</td><td>${Math.round(m.pores||0)}</td><td>${Math.round(m.comedones||0)}</td>
+      <td>${Math.round(h.density||0)}</td><td>${Math.round(h.shine||0)}</td><td>${Math.round(h.scalpRedness||0)}</td><td>${Math.round(h.flakes||0)}</td>`;
+    tb.appendChild(tr);
+  });
+  tbl.appendChild(tb); wrap.appendChild(tbl);
+}
+
+// ---------- Multi-report generation (unchanged) ----------
+async function fillReportSelectors(){
+  const parts=(await dbGet(S_PART))||[]; const pWrap=byId('mr_parts'); const tWrap=byId('mr_tps'); if(!pWrap||!tWrap) return; pWrap.innerHTML=''; tWrap.innerHTML='';
+  parts.forEach(p=>{ const id='mr_p_'+p.id; const d=document.createElement('div'); d.innerHTML=`<label><input type="checkbox" value="${p.id}" id="${id}"> ${p.code} — ${p.name}</label>`; pWrap.appendChild(d); });
+  const s=(await dbGet(S_STUDY))||{}; const tps=(s.timepoints && s.timepoints.length)? s.timepoints : ['D0','D14','D28'];
+  tps.forEach(t=>{ const id='mr_t_'+t; const d=document.createElement('div'); d.innerHTML=`<label><input type="checkbox" value="${t}" id="${id}" checked> ${t}</label>`; tWrap.appendChild(d); });
+}
+async function generateReport(){
+  const parts=(await dbGet(S_PART))||[];
+  const selP=[...byId('mr_parts').querySelectorAll('input[type="checkbox"]:checked')].map(x=>x.value);
+  const selT=[...byId('mr_tps').querySelectorAll('input[type="checkbox"]:checked')].map(x=>x.value);
+  const incImg=byId('mr_include_images').checked; const incStats=byId('mr_include_stats').checked;
+  if(!selP.length || !selT.length){ toast('Select participants and timepoints.'); return; }
+  const { jsPDF } = window.jspdf; const doc=new jsPDF({unit:'pt',format:'a4'});
+  let y=50; const line=(t)=>{ doc.text(String(t),40,y); y+=16; };
+  const s=(await dbGet(S_STUDY))||{}; doc.setFont('helvetica','bold'); doc.setFontSize(14); line('Laboratoire Hibalogique Inc. — Scientific Report');
+  doc.setFont('helvetica','normal'); doc.setFontSize(11); line(`Study: ${s.title||'—'} | Client: ${s.client||'—'} | Area: ${s.area||'—'}`); y+=6;
+  doc.setFontSize(10); line('Methods: Standardized high-resolution imaging with guided framing (oval ROI, thirds, midline). YCrCb skin segmentation; texture energy; lesion proxies; hair band metrics.');
+  y+=8;
+  for(const pid of selP){
+    const p=parts.find(z=>z.id===pid); if(!p) continue;
+    doc.setFont('helvetica','bold'); doc.setFontSize(12); line(`Participant ${p.code}`); doc.setFont('helvetica','normal'); doc.setFontSize(10);
+    const recs=Object.values(p.timepoints||{}).filter(r=>selT.includes(r.tp));
+    if(!recs.length){ line('No records.'); continue; }
+    const base=recs[0]; if(incStats && base){
+      const last=recs[recs.length-1];
+      const mk=(k)=>Math.round((last.metrics[k]||0)-(base.metrics[k]||0));
+      const hk=(k)=>Math.round((last.hair[k]||0)-(base.hair[k]||0));
+      line(`Δ Hydration: ${mk('hydration')}% | Δ Redness: ${mk('redness')}% | Δ Hair density: ${hk('density')}%`);
+    }
+    let rows=[['TP','Hyd','Red','Dry','Wrink','Hyper','Pores','Comed','HairDen','Shine','ScalpR','Flakes']];
+    recs.forEach(r=>{ const m=r.metrics||{}, h=r.hair||{};
+      rows.push([r.tp, m.hydration|0, m.redness|0, m.dryness|0, m.wrinkles|0, m.hyperpigmentation|0, m.pores|0, m.comedones|0, h.density|0, h.shine|0, h.scalpRedness|0, h.flakes|0]);
+    });
+    const colX=[40,90,130,170,210,255,300,345,395,455,505,560]; let yy=y;
+    rows.forEach((r,i)=>{ r.forEach((c,ci)=>{ doc.text(String(c), colX[ci], yy); }); yy+=14;}); y=yy+6;
+    if(y>760){ doc.addPage(); y=50; }
+  }
+  const df=document.getElementById('dashFace'); if(df){ const png=df.toDataURL('image/png'); doc.addPage(); doc.text('Cohort Δ Face',40,40); doc.addImage(png,'PNG',40,50,520,280); }
+  const dh=document.getElementById('dashHair'); if(dh){ const png=dh.toDataURL('image/png'); doc.text('Cohort Δ Hair',40,350); doc.addImage(png,'PNG',40,360,520,280); }
+  doc.save('HAI_Report.pdf');
+}
+
+// ---------- Admin PIN & subtabs & logs ----------
+function unlockAdmin(){ const pin=(byId('pin').value||'').trim(); if(pin==='0000'){ byId('adminWrap').style.display='block'; } else toast('Incorrect PIN'); }
+function toggleCompliance(){ renderParticipants(); }
+async function purgeLocal(){ await dbSet(S_STUDY,null); await dbSet(S_PART,[]); await dbSet(S_CODE,129); await dbSet(S_ADMIN,[]); await dbSet(S_CONSENT,null); toast('Local data purged.'); }
+async function addAdminLog(){
+  const rec={ts:new Date().toISOString(), email:val('adm_email'), type:val('adm_type'), tp:val('adm_tp'), sev:val('adm_sev'), out:val('adm_out'), by:val('adm_by'), msg:val('adm_msg')};
+  const log=(await dbGet(S_ADMIN))||[]; log.push(rec); await dbSet(S_ADMIN, log); renderAdminLog(); toast('Entry added.');
+}
+async function renderAdminLog(){
+  const tbody=byId('adminTable'); tbody.innerHTML=''; const log=(await dbGet(S_ADMIN))||[]; if(!log.length){ tbody.innerHTML='<tr><td colspan="8">No entries</td></tr>'; return; }
+  log.forEach(r=>{ const tr=document.createElement('tr'); tr.innerHTML=`<td>${new Date(r.ts).toLocaleString()}</td><td>${r.email||''}</td><td>${r.type||''}</td><td>${r.tp||''}</td><td>${r.sev||''}</td><td>${r.out||''}</td><td>${r.by||''}</td><td>${r.msg||''}</td>`; tbody.appendChild(tr); });
+}
+</script>
+</body>
+</html>
